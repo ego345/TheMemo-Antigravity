@@ -167,11 +167,13 @@ export function Home() {
   return html`<div class="screen home">
     <div class="safe-top"></div>
     ${html`<header class="home-bar">
-      <button type="button" class="glass-icon glass mode-circle-btn" aria-label=${t('tabChat')} title=${t('tabChat')}
-        onClick=${() => S.open({ name: 'antigravity' })}>${Icon.book(19)}</button>
       <button class="title-btn" aria-label=${mode === 'month' ? t('showWeek') : t('showMonth')}
         onClick=${() => { if (mode === 'month') setCal('week'); else { setMonth(st.selected.slice(0, 7)); setCal('month'); } }}>
         <span>${title}</span><span class="accent chev-btn">${mode === 'month' ? Icon.chevronUp(14) : Icon.chevronDown(14)}</span></button>
+      <div class="space-switch glass" role="tablist" aria-label="Space">
+        <button type="button" role="tab" aria-selected="true" class="space-tab on">${t('tabMemo')}</button>
+        <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.open({ name: 'antigravity' })}>${t('tabChat')}</button>
+      </div>
       <span class="flex"></span>
       ${!showingToday && html`<button class="pill-btn glass" onClick=${goToday}>${t('today')}</button>`}
       <div class="glass-group">

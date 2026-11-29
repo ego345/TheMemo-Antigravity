@@ -1075,24 +1075,162 @@ export function saveReview() {
   setState({ review: null, message: t('reviewSaved') });
 }
 
-/** Markdown のインライン装飾記号 (** / * / __ / ` など) を除去してメモ向けプレーンテキストに整える */
-function stripInlineMarkdown(text) {
-  return String(text || '')
-    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
-    .replace(/__([^_\n]+?)__/g, '$1')
-    .replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\*)/g, '$1$2')
-    .replace(/`([^`\n]+?)`/g, '$1')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
+function escHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** Antigravity からの一方的介入（パターン1：既存メモを壊さず新規メモとして保存） */
+/** Markdown のインライン要素を { text(平文), rich(<b>/<i>付きHTML, 装飾が無ければundefined) } へ変換 */
+function parseInlineToMemo(raw) {
+  let hasRich = false;
+  let plain = '';
+  let rich = '';
+  const regex = /(`[^`\n]+`|\*\*[^*\n]+?\*\*|__[^_\n]+?__|\*[^*\n]+?\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+  let last = 0;
+  let m;
+  while ((m = regex.exec(raw)) !== null) {
+    if (m.index > last) {
+      const seg = raw.slice(last, m.index);
+      plain += seg;
+      rich += escHtml(seg);
+    }
+    const tok = m[0];
+    if (tok.startsWith('`') && tok.endsWith('`')) {
+      const inner = tok.slice(1, -1);
+      plain += inner;
+      rich += escHtml(inner);
+    } else if ((tok.startsWith('**') && tok.endsWith('**')) || (tok.startsWith('__') && tok.endsWith('__'))) {
+      const inner = tok.slice(2, -2);
+      plain += inner;
+      rich += `<b>${escHtml(inner)}</b>`;
+      hasRich = true;
+    } else if (tok.startsWith('*') && tok.endsWith('*')) {
+      const inner = tok.slice(1, -1);
+      plain += inner;
+      rich += `<i>${escHtml(inner)}</i>`;
+      hasRich = true;
+    } else if (tok.startsWith('[')) {
+      const lm = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      const rep = lm ? `${lm[1]} (${lm[2]})` : tok;
+      plain += rep;
+      rich += escHtml(rep);
+    }
+    last = regex.lastIndex;
+  }
+  if (last < raw.length) {
+    const rest = raw.slice(last);
+    plain += rest;
+    rich += escHtml(rest);
+  }
+  // Remove any stray unmatched ** or ### markers
+  plain = plain.replace(/\*\*/g, '');
+  rich = rich.replace(/\*\*/g, '');
+  return { text: plain, rich: hasRich ? rich : undefined };
+}
+
+/** AI チャットの Markdown 返答を The Memo のネイティブブロック形式へ忠実変換 (### や ** を完全除去) */
+function markdownToMemoBlocks(rawText) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const out = [];
+  const segs = text.split(/(```[^\n]*\n[\s\S]*?```)/g);
+
+  const pushStyled = (type, lineText) => {
+    const { text: plain, rich } = parseInlineToMemo(lineText);
+    out.push(block(type, plain, rich ? { rich } : {}));
+  };
+
+  for (const seg of segs) {
+    if (seg.startsWith('```') && seg.endsWith('```')) {
+      const nl = seg.indexOf('\n');
+      const body = nl >= 0 ? seg.slice(nl + 1, -3).replace(/\n$/, '') : seg.slice(3, -3);
+      out.push(block('CODE', body));
+      continue;
+    }
+
+    const lines = seg.split('\n');
+    let para = [];
+    const flushPara = () => {
+      if (!para.length) return;
+      const joinedPlain = [];
+      const joinedRich = [];
+      let anyRich = false;
+      for (const pl of para) {
+        const { text: p, rich: r } = parseInlineToMemo(pl);
+        joinedPlain.push(p);
+        joinedRich.push(r ?? escHtml(p));
+        if (r) anyRich = true;
+      }
+      out.push(block('PARAGRAPH', joinedPlain.join('\n'), anyRich ? { rich: joinedRich.join('<br>') } : {}));
+      para = [];
+    };
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) { flushPara(); continue; }
+
+      // Table separator line (skip)
+      if (/^\|?[\s:-]+\|[\s|:-]*$/.test(trimmed)) { flushPara(); continue; }
+
+      // Divider
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+        flushPara();
+        out.push(block('DIVIDER', '---'));
+        continue;
+      }
+
+      // Headings (# .. ######) — map H1, H2, H3+ cleanly with zero raw '#'
+      const hm = trimmed.match(/^(#{1,6})\s*(.+)$/);
+      if (hm) {
+        flushPara();
+        const lv = hm[1].length;
+        const type = lv === 1 ? 'HEADING1' : lv === 2 ? 'HEADING2' : 'HEADING3';
+        pushStyled(type, hm[2].trim());
+        continue;
+      }
+
+      // Blockquote
+      if (/^>\s?/.test(trimmed)) {
+        flushPara();
+        pushStyled('QUOTE', trimmed.replace(/^>\s?/, ''));
+        continue;
+      }
+
+      // Unordered list
+      if (/^[-*+・•]\s+/.test(trimmed)) {
+        flushPara();
+        pushStyled('BULLET', trimmed.replace(/^[-*+・•]\s+/, ''));
+        continue;
+      }
+
+      // Ordered list
+      if (/^\d+[.)]\s+/.test(trimmed)) {
+        flushPara();
+        pushStyled('NUMBERED', trimmed.replace(/^\d+[.)]\s+/, ''));
+        continue;
+      }
+
+      // Table row -> clean bullet line
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+        flushPara();
+        const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim()).filter(Boolean);
+        if (cells.length) pushStyled('BULLET', cells.join(' · '));
+        continue;
+      }
+
+      para.push(rawLine);
+    }
+    flushPara();
+  }
+  return out;
+}
+
+/** Antigravity からの一方的介入（パターン1：チャット形式をそのままネイティブブロックへ変換し新規メモ保存） */
 export function saveFromAntigravity(text, title = '') {
-  const cleaned = stripInlineMarkdown(String(text || '').trim());
-  if (!cleaned) return;
-  const blocks = [...parseBlocks(cleaned), block('PARAGRAPH', '#antigravity')];
-  const firstLine = cleaned.split('\n').find((l) => l.trim()) || '';
-  const autoTitle = title || firstLine.replace(/^#+\s*/, '').trim().slice(0, 24);
-  addMemo(newMemo({ title: autoTitle, blocks, body: toPlainText(blocks) }));
+  const blocks = markdownToMemoBlocks(text);
+  if (!blocks.length) return;
+  const allBlocks = [...blocks, block('PARAGRAPH', '#antigravity')];
+  const autoTitle = title || (blocks[0]?.text || '').split('\n')[0].trim().slice(0, 24);
+  addMemo(newMemo({ title: autoTitle, blocks: allBlocks, body: toPlainText(allBlocks) }));
   say(t('agSavedMemo'));
 }
 

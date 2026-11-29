@@ -473,18 +473,21 @@ export function AntigravityScreen({ initialPrompt = '' }) {
       <div class="safe-top"></div>
       <header class="ag-menubar">
         <div class="ag-menubar-left">
-          <button type="button" class="glass-icon glass mode-circle-btn chat-mode" aria-label=${t('tabMemo')} title=${t('tabMemo')}
-            onClick=${() => S.goHome()}>${Icon.reply(19)}</button>
           <button type="button" class="glass-icon ag-drawer-btn glass" aria-label=${t('agSessions')} onClick=${() => setDrawerOpen(!drawerOpen)}>${Icon.sessions(19)}</button>
+          <span class="ag-bar-title">${active?.title || t('agTitle')}</span>
+        </div>
+
+        <div class="space-switch glass" role="tablist" aria-label="Space">
+          <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.goHome()}>${t('tabMemo')}</button>
+          <button type="button" role="tab" aria-selected="true" class="space-tab on">${t('tabChat')}</button>
         </div>
 
         <div class="ag-menubar-right">
           <div class="glass-group">
-            <button type="button" class=${`ag-mode-pill ${showMode ? 'open' : ''}`} aria-expanded=${showMode} aria-label=${t('chatAiModel')} onClick=${() => setShowMode((v) => !v)}>
-              <span>${shortModel} · ${effortCap}</span>
-              <span class="ag-mode-chev">${showMode ? Icon.chevronUp(12) : Icon.chevronDown(12)}</span>
-            </button>
-            <button type="button" class="glass-icon" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(19)}</button>
+            <button type="button" class=${`glass-icon ${showMode ? 'accent' : ''}`} aria-expanded=${showMode} aria-label=${t('chatAiModel')} title=${`${shortModel} · ${effortCap}`}
+              onClick=${() => setShowMode((v) => !v)}>${Icon.sparkle(19)}</button>
+            <button type="button" class="glass-icon" aria-label=${t('agNewChat')} title=${t('agNewChat')} onClick=${createNew}>${Icon.plus(20)}</button>
+            <button type="button" class="glass-icon" aria-label=${t('settings')} title=${t('settings')} onClick=${() => S.open({ name: 'settings' })}>${Icon.gear(20)}</button>
           </div>
 
           ${showMode && html`<div class="ag-menu-backdrop" onClick=${() => setShowMode(false)}></div>
@@ -544,7 +547,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
 
           ${(active?.messages || []).map((msg, idx) => html`<div key=${idx} class=${`ag-msg-row ag-row-${msg.role}`}>
             ${msg.role === 'assistant' && html`<button type="button" class="ag-avatar-btn" aria-label=${t('aiCharacter')} title=${t('aiCharacter')}
-              onClick=${() => S.open({ name: 'character' })}><${PersonaAvatar} size=${32} /></button>`}
+              onClick=${() => S.open({ name: 'character' })}><${PersonaAvatar} size=${26} /></button>`}
 
             <div class=${`ag-msg ag-msg-${msg.role}`}>
               ${msg.role === 'assistant' && msg.thought && html`<details class="ag-thought">
@@ -599,7 +602,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
               `}
             </div>
 
-            ${msg.role === 'user' && html`<div class="ag-avatar-btn"><${ProfileAvatar} size=${32} /></div>`}
+            ${msg.role === 'user' && html`<div class="ag-avatar-btn"><${ProfileAvatar} size=${26} /></div>`}
           </div>`)}
         </div>
       </div>

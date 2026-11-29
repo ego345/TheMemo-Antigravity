@@ -1556,3 +1556,69 @@ html, body { overscroll-behavior: none; }
 .ag-sb-badge {
   cursor: pointer;
 }
+
+/* ---- v45: BIZ UDPMincho, Wide Capsule Center Switcher, Unified Topbar, Tight Chat Margins ---- */
+:root[data-font="serif"] {
+  --writing-font: "BIZ UDPMincho", "Hiragino Mincho ProN", "YuMincho", "Songti SC", Georgia, serif;
+}
+:root[data-font="serif"] .post-body,
+:root[data-font="serif"] .ce,
+:root[data-font="serif"] .spacing-sample,
+:root[data-font="serif"] .ag-thread,
+:root[data-font="serif"] .ag-bubble,
+:root[data-font="serif"] .ag-md,
+:root[data-font="serif"] .ag-edit-ta,
+.serif-sample {
+  font-family: "BIZ UDPMincho", "Hiragino Mincho ProN", "YuMincho", "Songti SC", Georgia, serif !important;
+}
+
+/* Wide horizontal Liquid Glass capsule centered identically in Memo & Chat */
+.space-switch {
+  min-width: 184px;
+  height: 40px;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.space-tab {
+  min-height: 34px;
+  padding: 0 18px;
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ag-bar-title {
+  font-size: calc(17px * var(--ts, 1));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .ag-bar-title { display: none; }
+}
+
+/* Tighten horizontal margins in Chat mode so avatars don't waste width */
+.ag-scroll {
+  padding: 10px max(8px, calc(var(--ed-side, 16px) * 0.45)) 20px;
+}
+.ag-thread {
+  max-width: 820px;
+  gap: 16px;
+}
+.ag-msg-row {
+  gap: 6px;
+}
+.ag-msg-row .ag-msg {
+  max-width: calc(100% - 34px);
+}
+.ag-msg-assistant .ag-bubble {
+  padding: 10px 13px;
+}
+.ag-msg-user .ag-bubble {
+  padding: 9px 13px;
+}
