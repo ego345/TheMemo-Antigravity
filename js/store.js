@@ -1075,12 +1075,23 @@ export function saveReview() {
   setState({ review: null, message: t('reviewSaved') });
 }
 
+/** Markdown のインライン装飾記号 (** / * / __ / ` など) を除去してメモ向けプレーンテキストに整える */
+function stripInlineMarkdown(text) {
+  return String(text || '')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/__([^_\n]+?)__/g, '$1')
+    .replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\*)/g, '$1$2')
+    .replace(/`([^`\n]+?)`/g, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
+}
+
 /** Antigravity からの一方的介入（パターン1：既存メモを壊さず新規メモとして保存） */
 export function saveFromAntigravity(text, title = '') {
-  const bodyText = String(text || '').trim();
-  if (!bodyText) return;
-  const blocks = [...parseBlocks(bodyText), block('PARAGRAPH', '#antigravity')];
-  const autoTitle = title || bodyText.splitlines?.()?.[0]?.slice(0, 24) || bodyText.split('\n')[0].replace(/^#+\s*/, '').slice(0, 24);
+  const cleaned = stripInlineMarkdown(String(text || '').trim());
+  if (!cleaned) return;
+  const blocks = [...parseBlocks(cleaned), block('PARAGRAPH', '#antigravity')];
+  const firstLine = cleaned.split('\n').find((l) => l.trim()) || '';
+  const autoTitle = title || firstLine.replace(/^#+\s*/, '').trim().slice(0, 24);
   addMemo(newMemo({ title: autoTitle, blocks, body: toPlainText(blocks) }));
   say(t('agSavedMemo'));
 }
