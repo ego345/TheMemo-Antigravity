@@ -1401,3 +1401,99 @@ html, body { overscroll-behavior: none; }
   outline: none;
   max-width: 60%;
 }
+
+/* ---- v43: Pixel-identical Memo/Chat switcher position & collapsible model menu ---- */
+.home-bar,
+.ag-menubar {
+  position: relative;
+  min-height: 52px;
+  padding: 4px calc(var(--side) + 12px) 6px calc(var(--side) + 14px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.home-bar .space-switch,
+.ag-menubar .space-switch {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+}
+.ag-menubar-right {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ag-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+}
+.ag-mode-chev {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.ag-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+}
+.ag-model-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 276px;
+  max-height: min(68dvh, 460px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 20px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ag-menu-sec-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.ag-fold {
+  border-top: 0.5px solid var(--sep-light);
+  padding-top: 8px;
+}
+.ag-fold-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 6px;
+  font-size: calc(13.5px * var(--ts, 1));
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.ag-fold-sum::-webkit-details-marker { display: none; }
+.ag-fold-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+.ag-fold-item {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: calc(14px * var(--ts, 1));
+  text-align: left;
+}
+.ag-fold-item:active { background: var(--fill); }
+.ag-fold-item.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

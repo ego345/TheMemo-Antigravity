@@ -466,13 +466,64 @@ export function AntigravityScreen({ initialPrompt = '' }) {
         </div>
 
         <div class="space-switch glass" role="tablist" aria-label="Space">
-          <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.close()}>${t('tabMemo')}</button>
+          <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.goHome()}>${t('tabMemo')}</button>
           <button type="button" role="tab" aria-selected="true" class="space-tab on">${t('tabChat')}</button>
         </div>
 
-        <div class="glass-group">
-          <button type="button" class="ag-mode-pill" aria-label=${t('chatAiModel')} onClick=${() => setShowMode(true)}>${shortModel} · ${effortCap}</button>
-          <button type="button" class="glass-icon" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(19)}</button>
+        <div class="ag-menubar-right">
+          <div class="glass-group">
+            <button type="button" class=${`ag-mode-pill ${showMode ? 'open' : ''}`} aria-expanded=${showMode} aria-label=${t('chatAiModel')} onClick=${() => setShowMode((v) => !v)}>
+              <span>${shortModel} · ${effortCap}</span>
+              <span class="ag-mode-chev">${showMode ? Icon.chevronUp(12) : Icon.chevronDown(12)}</span>
+            </button>
+            <button type="button" class="glass-icon" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(19)}</button>
+          </div>
+
+          ${showMode && html`<div class="ag-menu-backdrop" onClick=${() => setShowMode(false)}></div>
+          <div class="ag-model-menu glass" role="dialog" aria-label=${t('chatAiModel')}>
+            <div class="ag-menu-sec-label">${t('chatAiEffort')}</div>
+            <div class="segmented" style="width:100%">
+              ${(modelMeta.efforts || ['low', 'medium', 'high']).map((ef) => html`<button
+                key=${ef}
+                class=${(s.agEffort || 'medium') === ef ? 'on' : ''}
+                onClick=${() => S.updateSettings({ agEffort: ef })}>${ef.toUpperCase()}</button>`)}
+            </div>
+
+            <details class="ag-fold" open>
+              <summary class="ag-fold-sum">
+                <span>${t('chatAiModel')}</span>
+                <span class="muted small-text">${shortModel}</span>
+              </summary>
+              <div class="ag-fold-list">
+                ${DEFAULT_MODELS.map((m) => html`<button key=${m.id} type="button" class=${`ag-fold-item ${(s.agModel || DEFAULT_MODEL) === m.id ? 'on' : ''}`}
+                  onClick=${() => S.updateSettings({ agModel: m.id })}>
+                  <span>${m.label}</span>
+                  ${(s.agModel || DEFAULT_MODEL) === m.id && html`<span class="accent">${Icon.check(15)}</span>`}
+                </button>`)}
+              </div>
+            </details>
+
+            <details class="ag-fold">
+              <summary class="ag-fold-sum">
+                <span>${t('agPresetsNav')}</span>
+                <span class="muted small-text">${activePreset?.name || ''}</span>
+              </summary>
+              <div class="ag-fold-list">
+                ${presets.map((p) => html`<button key=${p.id} type="button" class=${`ag-fold-item ${p.id === s.agActivePresetId ? 'on' : ''}`}
+                  onClick=${() => {
+                    S.updateSettings({ agActivePresetId: p.id, ...(p.model ? { agModel: p.model } : {}), ...(p.effort ? { agEffort: p.effort } : {}) });
+                    setShowMode(false);
+                  }}>
+                  <span>${p.name}</span>
+                  ${p.id === s.agActivePresetId && html`<span class="accent">${Icon.check(15)}</span>`}
+                </button>`)}
+                <button type="button" class="ag-fold-item accent" onClick=${() => { setShowMode(false); S.open({ name: 'agPresets' }); }}>
+                  <span>${t('agPresetsNav')} …</span>
+                  <span>${Icon.chevronRight(12)}</span>
+                </button>
+              </div>
+            </details>
+          </div>`}
         </div>
       </header>
 
@@ -538,23 +589,30 @@ export function AntigravityScreen({ initialPrompt = '' }) {
         </div>
       </div>
 
-      <!-- Unified Composer (100% identical Liquid Glass structure to The Memo) -->
+      <!-- Unified Composer (keyboard-safe + button keeps iOS keyboard open) -->
       <div class="composer">
         <div class="composer-card glass">
-          ${tools && html`<div class="tools">
-            <button type="button" class="tool" onClick=${() => photoRef.current?.click()}><span>${Icon.photo(24)}</span>${t('photos')}</button>
-            <button type="button" class="tool" onClick=${() => cameraRef.current?.click()}><span>${Icon.camera(24)}</span>${t('camera')}</button>
-            <button type="button" class="tool" onClick=${() => fileRef.current?.click()}><span>${Icon.file(24)}</span>${t('agFiles')}</button>
+          ${tools && html`<div class="tools" onPointerDown=${(e) => e.preventDefault()}>
+            <button type="button" tabIndex="-1" class="tool" onClick=${() => photoRef.current?.click()}><span>${Icon.photo(24)}</span>${t('photos')}</button>
+            <button type="button" tabIndex="-1" class="tool" onClick=${() => cameraRef.current?.click()}><span>${Icon.camera(24)}</span>${t('camera')}</button>
+            <button type="button" tabIndex="-1" class="tool" onClick=${() => fileRef.current?.click()}><span>${Icon.file(24)}</span>${t('agFiles')}</button>
           </div>`}
           ${attachments.length > 0 && html`<div class="pending">
             ${attachments.map((a, i) => a.mime.startsWith('image/') && a.dataUrl
               ? html`<div key=${i} class="thumb"><img class="thumb-img" src=${a.dataUrl} alt=${a.name} />
-                  <button type="button" class="thumb-x" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>${Icon.close(12)}</button></div>`
+                  <button type="button" tabIndex="-1" class="thumb-x" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>${Icon.close(12)}</button></div>`
               : html`<span key=${i} class="ag-file-pill">${a.name}
-                  <button type="button" class="ag-att-rm" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>×</button></span>`)}
+                  <button type="button" tabIndex="-1" class="ag-att-rm" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>×</button></span>`)}
           </div>`}
           <div class="compose-row">
-            <button type="button" class=${`round ${tools ? 'on' : ''}`} aria-label=${tools ? t('closeTools') : t('addTools')} onClick=${() => setTools(!tools)}>${tools ? Icon.close() : Icon.plus()}</button>
+            <button
+              type="button"
+              tabIndex="-1"
+              class=${`round ${tools ? 'on' : ''}`}
+              aria-label=${tools ? t('closeTools') : t('addTools')}
+              onPointerDown=${(e) => { e.preventDefault(); setTools((v) => !v); }}
+              onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTools((v) => !v); } }}
+            >${tools ? Icon.close() : Icon.plus()}</button>
             <div class="field" onTouchEnd=${(e) => {
               const ta = e.currentTarget.querySelector('textarea');
               if (!ta || document.activeElement === ta) return;
@@ -563,7 +621,8 @@ export function AntigravityScreen({ initialPrompt = '' }) {
             }}>
               <${AutoText} value=${draft} onInput=${setDraft} placeholder=${t('agPlaceholder')} label=${t('agPlaceholder')} maxRows=${6} class="field-input" onSubmit=${() => sendMessage(draft)} />
             </div>
-            <button type="button" class=${`round send ${canSend ? 'ready' : ''}`} aria-label=${t('send')} disabled=${!canSend} onClick=${() => sendMessage(draft)}>${Icon.send()}</button>
+            <button type="button" tabIndex="-1" class=${`round send ${canSend ? 'ready' : ''}`} aria-label=${t('send')} disabled=${!canSend}
+              onPointerDown=${(e) => { e.preventDefault(); if (canSend) sendMessage(draft); }}>${Icon.send()}</button>
           </div>
         </div>
       </div>
@@ -572,48 +631,6 @@ export function AntigravityScreen({ initialPrompt = '' }) {
       <input ref=${cameraRef} type="file" accept="image/*" capture="environment" hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
       <input ref=${fileRef} type="file" multiple hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
     </div>
-
-    ${showMode && html`<${Sheet} onClose=${() => setShowMode(false)} label=${t('chatAiModel')}>
-      <div class="sheet-head">
-        <span class="sheet-title">${t('chatAiModel')}</span>
-        <button type="button" class="link-btn strong" onClick=${() => setShowMode(false)}>${t('done')}</button>
-      </div>
-
-      <div class="group-title">${t('chatAiEffort')}</div>
-      <div class="group">
-        <div class="row">
-          <div class="segmented" style="width:100%">
-            ${(modelMeta.efforts || ['low', 'medium', 'high']).map((ef) => html`<button
-              key=${ef}
-              class=${(s.agEffort || 'medium') === ef ? 'on' : ''}
-              onClick=${() => S.updateSettings({ agEffort: ef })}>${ef.toUpperCase()}</button>`)}
-          </div>
-        </div>
-      </div>
-
-      <div class="group-title">${t('chatAiModel')}</div>
-      <div class="group">
-        ${DEFAULT_MODELS.map((m) => html`<button key=${m.id} class="row" onClick=${() => S.updateSettings({ agModel: m.id })}>
-          <span class="row-label">${m.label}</span>
-          ${(s.agModel || DEFAULT_MODEL) === m.id && html`<span class="accent">${Icon.check(18)}</span>`}
-        </button>`)}
-      </div>
-
-      <div class="group-title">${t('agPresetsNav')}</div>
-      <div class="group">
-        ${presets.map((p) => html`<button key=${p.id} class="row" onClick=${() => {
-          S.updateSettings({ agActivePresetId: p.id, ...(p.model ? { agModel: p.model } : {}), ...(p.effort ? { agEffort: p.effort } : {}) });
-          setShowMode(false);
-        }}>
-          <div class="flex"><div class="row-label">${p.name}</div><div class="muted small-text">${p.desc}</div></div>
-          ${p.id === s.agActivePresetId && html`<span class="accent">${Icon.check(18)}</span>`}
-        </button>`)}
-        <button class="row" onClick=${() => { setShowMode(false); S.open({ name: 'agPresets' }); }}>
-          <span class="row-label accent">${t('agPresetsNav')} …</span>
-          <span class="chev">${Icon.chevronRight(12)}</span>
-        </button>
-      </div>
-    </${Sheet}>`}
   </div>`;
 }
 

@@ -536,6 +536,13 @@ export function back() {
   if (state.stack.length > 1) history.back();
 }
 
+export function goHome() {
+  if (state.stack.length > 1) {
+    state.stack = [{ name: 'home' }];
+    emit();
+  }
+}
+
 window.addEventListener('popstate', () => {
   if (state.stack.length <= 1) return;
   const left = state.stack[state.stack.length - 1];
