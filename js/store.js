@@ -102,6 +102,8 @@ const DEFAULT_SETTINGS = {
   agKey: '',
   agWorkspace: '',
   agRemoteUrl: '',
+  memoModel: 'gemini-4-neon',
+  memoEffort: 'low',
   agModel: 'gemini-4-neon',
   agEffort: 'medium',
   agActivePresetId: 'spatial-vr',
@@ -884,12 +886,12 @@ export async function importImage(file) {
 
 // ---- AI(押した時だけ。Antigravity PC Bridge / Gemini 4 Neon によるオンデマンド介入) ----
 
-export function agConfig() {
+export function agConfig(forMemo = false) {
   const s = state.settings;
   return {
     url: (s.agUrl || '').trim(),
     key: (s.agKey || '').trim(),
-    effort: s.agEffort || 'medium',
+    effort: forMemo ? (s.memoEffort || 'low') : (s.agEffort || 'medium'),
     workspace: (s.agWorkspace || '').trim(),
   };
 }
@@ -910,7 +912,7 @@ async function runAi(id, task, fn) {
   }
   setState({ busy: { memoId: id, task } });
   try {
-    await fn(memo, agConfig(), state.settings.agModel || ai.DEFAULT_MODEL);
+    await fn(memo, agConfig(true), state.settings.memoModel || ai.DEFAULT_MODEL);
   } catch (e) {
     say(e instanceof ai.AiError ? e.message : t('aiUnreadable'));
   } finally {
@@ -996,7 +998,7 @@ export async function askReply(id, index) {
   if (!turns.length || !turns[turns.length - 1].fromUser) return;
   setState({ busy: { memoId: id, task: 'chat', index } });
   try {
-    const reply = await ai.generate(agConfig(), state.settings.agModel || ai.DEFAULT_MODEL,
+    const reply = await ai.generate(agConfig(true), state.settings.memoModel || ai.DEFAULT_MODEL,
       ai.chatPrompt(plainText(memo), p, memo.aiComment), turns);
     const msg = { fromUser: false, text: reply.trim(), at: Date.now(), by: p.name, icon: personaGlyph(p) };
     updateMemo(id, (m) => ({ ...m, chat: [...m.chat.slice(0, index + 1), msg, ...m.chat.slice(index + 1)] }));
@@ -1016,7 +1018,7 @@ export async function reviewDay(key, jung) {
   const p = state.settings.persona;
   setState({ dayBusy: { date: key, jung } });
   try {
-    const result = (await ai.generate(agConfig(), state.settings.agModel || ai.DEFAULT_MODEL, jung ? ai.dayCommentPrompt(p) : ai.DAY_SUMMARY, [{ fromUser: true, text }])).trim();
+    const result = (await ai.generate(agConfig(true), state.settings.memoModel || ai.DEFAULT_MODEL, jung ? ai.dayCommentPrompt(p) : ai.DAY_SUMMARY, [{ fromUser: true, text }])).trim();
     const note = state.dayNotes[key] ?? { summary: '', jung: '', jungBy: '', jungIcon: '' };
     setDayNote(key, jung ? { ...note, jung: result, jungBy: p.name, jungIcon: personaGlyph(p) } : { ...note, summary: result });
   } catch (e) {
@@ -1049,7 +1051,7 @@ export async function reviewPeriod(startKey, endKey, label) {
   const text = target.map((m) => `【${memoDate(m)} ${m.allDay ? 'Diary' : formatTime(m.createdAt)}】\n${plainText(m)}`).join('\n\n').slice(0, 30000);
   setState({ reviewBusy: true });
   try {
-    const result = await ai.generate(agConfig(), state.settings.agModel || ai.DEFAULT_MODEL, ai.REVIEW, [{ fromUser: true, text }]);
+    const result = await ai.generate(agConfig(true), state.settings.memoModel || ai.DEFAULT_MODEL, ai.REVIEW, [{ fromUser: true, text }]);
     setState({ review: { label, text: result } });
   } catch (e) {
     say(e instanceof ai.AiError ? e.message : t('aiUnreadable'));

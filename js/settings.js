@@ -133,15 +133,25 @@ export function Settings() {
         <label class="row"><span class="row-label">${t('agRemoteUrl')}</span>
           <input class="row-input right" type="url" autocapitalize="off" spellcheck="false" placeholder="https://antigravity.google.com/r/..." value=${s.agRemoteUrl || ''} onInput=${(e) => S.updateSettings({ agRemoteUrl: e.target.value.trim() })} />
         </label>
-        <div class="row"><span class="row-label">${t('agEffort')}</span>
-          <${Segmented} label=${t('agEffort')} options=${[['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh']]} value=${s.agEffort || 'medium'} onChange=${(v) => S.updateSettings({ agEffort: v })} />
+        <div class="row"><span class="row-label">${t('memoAiModel')}</span>
+          <select class="ag-select" value=${s.memoModel || DEFAULT_MODEL} onChange=${(e) => S.updateSettings({ memoModel: e.target.value })}>
+            ${(models || DEFAULT_MODELS).map((m) => html`<option key=${m.id} value=${m.id}>${m.label}</option>`)}
+          </select>
+        </div>
+        <div class="row"><span class="row-label">${t('memoAiEffort')}</span>
+          <${Segmented} label=${t('memoAiEffort')} options=${[['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh']]} value=${s.memoEffort || 'low'} onChange=${(v) => S.updateSettings({ memoEffort: v })} />
+        </div>
+        <div class="row"><span class="row-label">${t('chatAiModel')}</span>
+          <select class="ag-select" value=${s.agModel || DEFAULT_MODEL} onChange=${(e) => S.updateSettings({ agModel: e.target.value })}>
+            ${(models || DEFAULT_MODELS).map((m) => html`<option key=${m.id} value=${m.id}>${m.label}</option>`)}
+          </select>
+        </div>
+        <div class="row"><span class="row-label">${t('chatAiEffort')}</span>
+          <${Segmented} label=${t('chatAiEffort')} options=${[['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh']]} value=${s.agEffort || 'medium'} onChange=${(v) => S.updateSettings({ agEffort: v })} />
         </div>
         <button class="row" disabled=${!(s.agUrl || '').trim() || checking} onClick=${check}>
           <span class="row-label accent">${checking ? t('checking') : t('agTestConn')}</span>
         </button>
-        ${(models || DEFAULT_MODELS).map((m) => html`<button class="row" onClick=${() => S.updateSettings({ agModel: m.id })}>
-          <span class="row-label">${m.label}</span>${(s.agModel || DEFAULT_MODEL) === m.id && html`<span class="accent">${Icon.check()}</span>`}
-        </button>`)}
       </div>
       <p class="hint">${t('agEmptyHint')}</p>
 

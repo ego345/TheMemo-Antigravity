@@ -172,8 +172,11 @@ export function Home() {
         <span>${title}</span><span class="accent chev-btn">${mode === 'month' ? Icon.chevronUp(14) : Icon.chevronDown(14)}</span></button>
       <span class="flex"></span>
       ${!showingToday && html`<button class="pill-btn glass" onClick=${goToday}>${t('today')}</button>`}
+      <div class="space-switch glass" role="tablist" aria-label="Space">
+        <button type="button" role="tab" aria-selected="true" class="space-tab on">${t('tabMemo')}</button>
+        <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.open({ name: 'antigravity' })}>${t('tabChat')}</button>
+      </div>
       <div class="glass-group">
-        <button class="glass-icon" aria-label=${t('agTitle')} onClick=${() => S.open({ name: 'antigravity' })}>${Icon.reply(19)}</button>
         <button class="glass-icon" aria-label=${t('search')} onClick=${() => S.open({ name: 'search' })}>${Icon.search(20)}</button>
         <button class="glass-icon" aria-label=${t('aiReview')} disabled=${st.reviewBusy || mode === 'hidden'} onClick=${review}>${st.reviewBusy ? html`<span class="spinner"></span>` : Icon.sparkle(20)}</button>
         <button class="glass-icon" aria-label=${t('settings')} onClick=${() => S.open({ name: 'settings' })}>${Icon.gear(20)}</button>

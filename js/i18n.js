@@ -423,6 +423,13 @@ const D = {
   agSyncConfig: ['Load .agents from PC', 'PC から .agents 読込', '从 PC 读取 .agents'],
   agPushRule: ['Save to PC', 'PC に反映', '同步到 PC'],
   agEmptyHint: ['Chat syncs with PC; Memo stays 100% offline.', 'チャットは PC と双方向同期、メモは完全オフラインで分離されています。', '聊天与 PC 双向同步，笔记保持完全离线独立。'],
+  tabMemo: ['Memo', 'メモ', '笔记'],
+  tabChat: ['Chat', 'チャット', '聊天'],
+  memoAiModel: ['Memo AI Model', 'メモ用 AI モデル', '笔记 AI 模型'],
+  chatAiModel: ['Chat AI Model', 'チャット用 AI モデル', '聊天 AI 模型'],
+  memoAiEffort: ['Memo Effort', 'メモ用 推論強度', '笔记推理强度'],
+  chatAiEffort: ['Chat Effort', 'チャット用 推論強度', '聊天推理强度'],
+  agFiles: ['Files', 'ファイル', '文件'],
 };
 
 const INDEX = { en: 0, ja: 1, zh: 2 };

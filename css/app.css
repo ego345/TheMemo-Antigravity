@@ -1169,3 +1169,235 @@ html, body { overscroll-behavior: none; }
   text-overflow: ellipsis;
 }
 .link-btn.danger { color: #FF3B30; }
+
+/* ---- v42: Apple Liquid Glass Space Switcher, Sidebar, Typography & Icon Actions ---- */
+.space-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.space-tab {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: calc(13.5px * var(--ts, 1));
+  font-weight: 600;
+  color: var(--muted);
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.space-tab.on {
+  background: var(--cell);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* Serif font sync with The Memo writingFont setting */
+:root[data-font="serif"] .ag-thread,
+:root[data-font="serif"] .ag-bubble,
+:root[data-font="serif"] .ag-md,
+:root[data-font="serif"] .ag-edit-ta {
+  font-family: "Hiragino Mincho ProN", "YuMincho", "Songti SC", "Noto Serif JP", Georgia, serif;
+}
+
+.ag-shell {
+  display: flex;
+  flex-direction: row;
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Apple iPadOS Sidebar */
+.ag-sidebar {
+  width: 288px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-right: 0.5px solid var(--sep-light);
+  z-index: 40;
+}
+.ag-sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px 18px;
+}
+.ag-sb-brand { display: flex; align-items: center; gap: 8px; }
+.ag-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--chev); }
+.ag-dot.on { background: #34c759; }
+.ag-sb-title { font-size: calc(17px * var(--ts, 1)); font-weight: 700; letter-spacing: -0.02em; }
+.ag-sb-tools { display: flex; align-items: center; gap: 4px; }
+.ag-spin svg { animation: spin 0.9s linear infinite; }
+
+.ag-sb-tabs { padding: 4px 12px 10px; }
+.ag-sb-tabs .segmented { width: 100%; }
+
+.ag-sb-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ag-sb-item {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.15s ease;
+}
+.ag-sb-item:active { background: var(--fill); }
+.ag-sb-item.on { background: var(--accent-soft); }
+.ag-sb-item-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.ag-sb-item-title {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ag-sb-item.on .ag-sb-item-title { color: var(--accent); font-weight: 600; }
+.ag-sb-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.ag-sb-badge.pc { background: rgba(52, 199, 89, 0.16); color: #34c759; }
+.ag-sb-item-meta { font-size: 11px; color: var(--muted); }
+.ag-sb-empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--muted); }
+
+.ag-sb-foot {
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 0.5px solid var(--sep-light);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ag-sb-foot-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 500;
+}
+.ag-sb-foot-btn:active { background: var(--fill); }
+
+.ag-drawer-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 35;
+}
+.ag-drawer-btn { display: none; }
+
+@media (max-width: 959px) {
+  .ag-drawer-btn { display: inline-flex; }
+  .ag-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.18);
+    transform: translateX(-100%);
+    transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .ag-sidebar.open { transform: translateX(0); }
+}
+
+/* Main Chat Area & Apple Liquid Glass Menubar */
+.ag-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ag-menubar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px calc(var(--side) + 12px) 8px calc(var(--side) + 12px);
+  flex-shrink: 0;
+}
+.ag-menubar-left {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+}
+
+/* Match The Memo exact typography (--ts, --ed-lh, --ed-side) */
+.ag-scroll {
+  padding: 12px calc(var(--side) + var(--ed-side, 16px)) 24px;
+}
+.ag-msg-user .ag-bubble,
+.ag-msg-assistant .ag-bubble {
+  font-size: calc(17px * var(--ts, 1));
+  line-height: var(--ed-lh, 1.6);
+}
+
+/* Minimal Icon-Only Message Actions */
+.ag-icon-act {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.ag-icon-act:active {
+  background: var(--fill);
+  color: var(--text);
+  transform: scale(0.92);
+}
+.ag-icon-act.accent { color: var(--accent); }
+
+.ag-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.ag-select {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 500;
+  text-align: right;
+  outline: none;
+  max-width: 60%;
+}

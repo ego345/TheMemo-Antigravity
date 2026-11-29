@@ -1,7 +1,7 @@
-// Antigravity チャット空間 & プリセット・Rules 管理 (The Memo のデザイン体系と完全統一)
-// ・メモ領域とは厳密に分離 (セッションは kv['agSessions'] に独立保存)
-// ・PC ⇄ iPad 双方向同期 (bridge.py + agy.exe / Gemini 4 Neon)
-// ・パターン1 (オンデマンドの一方的介入: 返答を「メモに保存」のみ、既存メモ本文は一切変更しない)
+// Antigravity チャット空間 & プリセット・Rules 管理 v42
+// ・The Memo (iOS 27 Liquid Glass) のデザイン・入力欄・フォント/文字サイズ/行間/余白と完全統一
+// ・メモ領域とは厳密に分離 (セッションは kv['agSessions']、AIモデルもメモ用/チャット用で分離)
+// ・パターン1 (オンデマンドの一方的介入: アイコン1タップで新規メモに保存、既存メモは変更しない)
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import * as S from './store.js';
 import { db } from './db.js';
@@ -17,10 +17,11 @@ import {
 } from './ai.js';
 import { NavBar } from './detail.js';
 import { Icon } from './icons.js';
-import { Sheet, ActionSheet, copyText } from './ui.js';
+import { Sheet, AutoText, copyText, focusWithoutSlide } from './ui.js';
+import { haptic } from './util.js';
 import { t } from './i18n.js';
 
-// ---- XSS-safe Markdown Renderer (Preact VNodes — no innerHTML, no raw ** or ###) ----
+// ---- XSS-safe Markdown Renderer (no raw ** or ###) ----
 
 function renderInline(text) {
   const out = [];
@@ -48,6 +49,18 @@ function renderInline(text) {
   return out;
 }
 
+function CopyIconBtn({ text, label }) {
+  const [ok, setOk] = useState(false);
+  const run = () => {
+    copyText(text || '');
+    setOk(true);
+    setTimeout(() => setOk(false), 1200);
+  };
+  return html`<button type="button" class=${`ag-icon-act ${ok ? 'accent' : ''}`} aria-label=${label} title=${label} onClick=${run}>
+    ${ok ? Icon.check(16) : Icon.copy(16)}
+  </button>`;
+}
+
 function MarkdownView({ text }) {
   const nodes = useMemo(() => {
     const raw = String(text || '').replace(/\r\n/g, '\n');
@@ -63,7 +76,7 @@ function MarkdownView({ text }) {
         out.push(html`<div key=${k++} class="ag-code-card">
           <div class="ag-code-head">
             <span>${lang || 'code'}</span>
-            <button type="button" class="link-btn" onClick=${() => copyText(body)}>${t('copy')}</button>
+            <${CopyIconBtn} text=${body} label=${t('copy')} />
           </div>
           <pre class="ag-code-pre"><code>${body}</code></pre>
         </div>`);
@@ -138,8 +151,6 @@ function MarkdownView({ text }) {
   return html`<div class="ag-md">${nodes}</div>`;
 }
 
-// ---- Session Storage Helper (strictly separate from Memo store) ----
-
 function newLocalSession(title) {
   return {
     id: 'ag-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
@@ -151,16 +162,16 @@ function newLocalSession(title) {
   };
 }
 
-// ---- Main Antigravity Chat Screen ----
+// ---- Main Antigravity Chat Screen (Apple Liquid Glass Sidebar + Unified Composer) ----
 
 export function AntigravityScreen({ initialPrompt = '' }) {
   const s = S.state.settings;
   const [sessions, setSessions] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all' | 'pc' | 'local'
-  const [showSessions, setShowSessions] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [showMode, setShowMode] = useState(false);
-  const [showAttach, setShowAttach] = useState(false);
+  const [tools, setTools] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState(initialPrompt || '');
@@ -168,10 +179,8 @@ export function AntigravityScreen({ initialPrompt = '' }) {
   const [editingIdx, setEditingIdx] = useState(null);
   const [editText, setEditText] = useState('');
 
-  const composingRef = useRef(false);
   const editComposingRef = useRef(false);
   const scrollRef = useRef();
-  const inputRef = useRef();
   const photoRef = useRef();
   const cameraRef = useRef();
   const fileRef = useRef();
@@ -194,7 +203,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
   }, []);
 
   const syncPc = async (baseList = null) => {
-    const cfg = S.agConfig();
+    const cfg = S.agConfig(false);
     if (!cfg.url) return;
     setSyncing(true);
     try {
@@ -227,20 +236,17 @@ export function AntigravityScreen({ initialPrompt = '' }) {
         db.set('agSessions', next);
         return next;
       });
-    } catch {
-      // silent if offline
-    } finally {
-      setSyncing(false);
-    }
+    } catch { /* silent */ }
+    finally { setSyncing(false); }
   };
 
   const openSession = async (sess) => {
     setActiveId(sess.id);
     setEditingIdx(null);
-    setShowSessions(false);
+    setDrawerOpen(false);
     if (sess.source === 'pc' && sess.conversationId && (s.agUrl || '').trim()) {
       try {
-        const data = await agGetConversation(S.agConfig(), sess.conversationId);
+        const data = await agGetConversation(S.agConfig(false), sess.conversationId);
         if (data && Array.isArray(data.messages)) {
           setSessions((prev) => {
             const next = prev.map((x) => (x.id === sess.id ? { ...x, title: data.title || x.title, messages: data.messages } : x));
@@ -258,7 +264,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
     saveSessions(next);
     setActiveId(fresh.id);
     setEditingIdx(null);
-    setShowSessions(false);
+    setDrawerOpen(false);
   };
 
   const active = sessions.find((x) => x.id === activeId) || sessions[0];
@@ -294,16 +300,18 @@ export function AntigravityScreen({ initialPrompt = '' }) {
     const text = String(rawText || '').trim() || (atts.length ? '添付したファイルを確認してください。' : '');
     if (!text) return;
 
-    const cfg = S.agConfig();
+    const cfg = S.agConfig(false);
     if (!cfg.url) {
       S.say(t('agNeedUrl'));
       return;
     }
 
+    haptic();
     setSending(true);
     if (!isRegen) {
       setDraft('');
       setAttachments([]);
+      setTools(false);
     }
 
     const activeRules = (s.agRules || []).filter((r) => r.enabled).map((r) => `[${r.name}]\n${r.content}`);
@@ -332,11 +340,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
         if (x.id !== targetId) return x;
         let msgs = [...(x.messages || [])];
         if (trimTo !== null) msgs = msgs.slice(0, trimTo);
-        if (isRegen) {
-          msgs = [...msgs, asstStub];
-        } else {
-          msgs = [...msgs, userMsg, asstStub];
-        }
+        msgs = isRegen ? [...msgs, asstStub] : [...msgs, userMsg, asstStub];
         const title = (!x.messages?.length && !isRegen) ? text.slice(0, 32) : x.title;
         return { ...x, title, updatedAt: Date.now(), messages: msgs };
       });
@@ -401,168 +405,181 @@ export function AntigravityScreen({ initialPrompt = '' }) {
   const pcCount = sessions.filter((x) => x.source === 'pc').length;
   const localCount = sessions.length - pcCount;
   const filteredSessions = sessions.filter((x) => (filter === 'pc' ? x.source === 'pc' : filter === 'local' ? x.source !== 'pc' : true));
+  const canSend = !sending && (Boolean(draft.trim()) || attachments.length > 0);
+  const isOnline = Boolean((s.agUrl || '').trim());
 
-  return html`<div class="screen ag-screen">
-    <${NavBar}
-      title=${active?.title || t('agTitle')}
-      right=${html`<div class="glass-group">
-        <button class="glass-icon" aria-label=${t('agSessions')} onClick=${() => setShowSessions(true)}>${Icon.sessions(19)}</button>
-        <button class="ag-mode-pill" aria-label="Model" onClick=${() => setShowMode(true)}>${shortModel} · ${effortCap}</button>
-        <button class="glass-icon" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(19)}</button>
-      </div>`}
-    />
-
-    <div class="ag-scroll" ref=${scrollRef}>
-      <div class="ag-thread">
-        ${(!active || !active.messages?.length) && html`<div class="empty">
-          <strong>${t('agTitle')}</strong>
-          <p>${t('agEmptyHint')}</p>
-        </div>`}
-
-        ${(active?.messages || []).map((msg, idx) => html`<div key=${idx} class=${`ag-msg ag-msg-${msg.role}`}>
-          ${msg.role === 'assistant' && msg.thought && html`<details class="ag-thought">
-            <summary>${t('agThoughtLabel')}</summary>
-            <div class="ag-thought-body">${msg.thought}</div>
-          </details>`}
-
-          ${msg.role === 'user' && editingIdx === idx ? html`<div class="ag-edit-card">
-            <textarea class="ag-edit-ta" value=${editText}
-              oncompositionstart=${() => { editComposingRef.current = true; }}
-              oncompositionend=${() => { editComposingRef.current = false; }}
-              onInput=${(e) => setEditText(e.target.value)} />
-            <div class="ag-edit-btns">
-              <button type="button" class="link-btn" onClick=${() => setEditingIdx(null)}>${t('cancel')}</button>
-              <button type="button" class="link-btn strong" onClick=${() => {
-                if (editComposingRef.current || sending) return;
-                const val = editText.trim();
-                if (!val) return;
-                setEditingIdx(null);
-                sendMessage(val, { trimTo: idx });
-              }}>${t('agEditResend')}</button>
-            </div>
-          </div>` : html`
-            ${msg.role === 'user' && msg.attachments?.length > 0 && html`<div class="ag-sent-atts">
-              ${msg.attachments.map((a, ai) => a.mime?.startsWith('image/') && a.dataUrl
-                ? html`<img key=${ai} class="ag-sent-img" src=${a.dataUrl} alt=${a.name} />`
-                : html`<span key=${ai} class="ag-sent-pill">${a.name}</span>`)}
-            </div>`}
-            <div class="ag-bubble">
-              ${msg.role === 'user' ? msg.text : html`<${MarkdownView} text=${msg.text} />`}
-            </div>
-            <div class=${`ag-actions ${msg.role === 'user' ? 'right' : ''}`}>
-              ${msg.role === 'user' && html`
-                <button type="button" class="ag-act-btn" onClick=${() => copyText(msg.text || '')}>${t('copy')}</button>
-                <button type="button" class="ag-act-btn" onClick=${() => { setEditingIdx(idx); setEditText(msg.text || ''); }}>${t('edit')}</button>
-              `}
-              ${msg.role === 'assistant' && html`
-                <button type="button" class="ag-act-btn" onClick=${() => copyText(msg.text || '')}>${t('agCopyAll')}</button>
-                <button type="button" class="ag-act-btn accent" onClick=${() => S.saveFromAntigravity(msg.text || '')}>${t('agSaveMemo')}</button>
-                ${idx === active.messages.length - 1 && !sending && html`<button type="button" class="ag-act-btn" onClick=${() => {
-                  const lastU = [...active.messages].slice(0, idx).reverse().find((x) => x.role === 'user');
-                  if (lastU) sendMessage(lastU.text, { isRegen: true, trimTo: idx });
-                }}>${t('agRegen')}</button>`}
-                ${(msg.model || msg.usage) && html`<span class="ag-meta">
-                  ${[msg.model, msg.usage ? `in ${msg.usage.input_tokens || 0} / out ${msg.usage.output_tokens || 0}` : ''].filter(Boolean).join(' · ')}
-                </span>`}
-              `}
-            </div>
-          `}
-        </div>`)}
-      </div>
-    </div>
-
-    ${attachments.length > 0 && html`<div class="ag-att-tray">
-      ${attachments.map((a, i) => html`<span key=${i} class="ag-att-chip">
-        ${a.mime.startsWith('image/') && a.dataUrl && html`<img class="ag-att-thumb" src=${a.dataUrl} alt=${a.name} />`}
-        <span class="ag-att-name">${a.name}</span>
-        <button type="button" class="ag-att-rm" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>×</button>
-      </span>`)}
-    </div>`}
-
-    <div class="ag-composer-wrap">
-      <div class="ag-composer">
-        <button type="button" class="ag-plus-btn" aria-label=${t('add')} onClick=${() => setShowAttach(true)}>${Icon.plus(19)}</button>
-        <textarea
-          ref=${inputRef}
-          class="ag-input"
-          rows="1"
-          placeholder=${t('agPlaceholder')}
-          value=${draft}
-          oncompositionstart=${() => { composingRef.current = true; }}
-          oncompositionend=${(e) => { composingRef.current = false; setDraft(e.target.value); }}
-          onInput=${(e) => {
-            setDraft(e.target.value);
-            if (!composingRef.current) {
-              e.target.style.height = 'auto';
-              e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
-            }
-          }}
-          onKeyDown=${(e) => {
-            if (composingRef.current || e.isComposing || e.keyCode === 229) return;
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              sendMessage(draft);
-            }
-          }}
-        />
-        <button type="button" class="ag-send-btn" disabled=${sending || (!draft.trim() && !attachments.length)}
-          aria-label=${t('send')} onClick=${() => sendMessage(draft)}>${Icon.send(18)}</button>
-      </div>
-    </div>
-
-    <input ref=${photoRef} type="file" accept="image/*" multiple hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-    <input ref=${cameraRef} type="file" accept="image/*" capture="environment" hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-    <input ref=${fileRef} type="file" multiple hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-
-    ${showAttach && html`<${ActionSheet} title=${t('add')} onClose=${() => setShowAttach(false)} items=${[
-      { label: t('agAttachPhoto'), onClick: () => photoRef.current?.click() },
-      { label: t('agAttachCamera'), onClick: () => cameraRef.current?.click() },
-      { label: t('agAttachFile'), onClick: () => fileRef.current?.click() },
-    ]} />`}
-
-    ${showSessions && html`<${Sheet} onClose=${() => setShowSessions(false)} label=${t('agSessions')}>
-      <div class="sheet-head">
-        <span class="sheet-title">${t('agSessions')}</span>
-        <div style="display:flex;gap:12px;align-items:center">
-          <button type="button" class="link-btn" disabled=${syncing} onClick=${() => syncPc()}>${syncing ? '…' : t('agSyncPc')}</button>
-          <button type="button" class="link-btn strong" onClick=${() => setShowSessions(false)}>${t('done')}</button>
+  return html`<div class="screen ag-shell">
+    <!-- Apple Liquid Glass Sidebar (Permanent on Landscape >= 960px, Slide-in Drawer on iPad mini Portrait) -->
+    <aside class=${`ag-sidebar ${drawerOpen ? 'open' : ''}`} aria-label=${t('agSessions')}>
+      <div class="safe-top"></div>
+      <div class="ag-sb-head">
+        <div class="ag-sb-brand">
+          <span class=${`ag-dot ${isOnline ? 'on' : ''}`}></span>
+          <span class="ag-sb-title">${t('agTitle')}</span>
+        </div>
+        <div class="ag-sb-tools">
+          <button type="button" class=${`glass-icon small ${syncing ? 'ag-spin' : ''}`} aria-label=${t('agSyncPc')} onClick=${() => syncPc()}>${Icon.sync(16)}</button>
+          <button type="button" class="glass-icon small" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(17)}</button>
         </div>
       </div>
 
-      <div style="padding:0 0 12px">
+      <div class="ag-sb-tabs">
         <div class="segmented" role="tablist">
-          <button class=${filter === 'all' ? 'on' : ''} onClick=${() => setFilter('all')}>${t('agAll')} (${sessions.length})</button>
-          <button class=${filter === 'pc' ? 'on' : ''} onClick=${() => setFilter('pc')}>PC (${pcCount})</button>
-          <button class=${filter === 'local' ? 'on' : ''} onClick=${() => setFilter('local')}>iPad (${localCount})</button>
+          <button class=${filter === 'all' ? 'on' : ''} onClick=${() => setFilter('all')}>${t('agAll')} ${sessions.length}</button>
+          <button class=${filter === 'pc' ? 'on' : ''} onClick=${() => setFilter('pc')}>PC ${pcCount}</button>
+          <button class=${filter === 'local' ? 'on' : ''} onClick=${() => setFilter('local')}>iPad ${localCount}</button>
         </div>
       </div>
 
-      <div class="group">
-        ${filteredSessions.map((x) => html`<button key=${x.id} class="row" onClick=${() => openSession(x)}>
-          <div class="flex" style="min-width:0">
-            <div class="ag-sess-title">${x.title}</div>
-            <div class="muted small-text">${x.source === 'pc' ? 'PC' : 'iPad'} · ${(x.messages?.length || x.remoteCount || 0)}件</div>
+      <div class="ag-sb-list">
+        ${filteredSessions.map((x) => html`<button key=${x.id} class=${`ag-sb-item ${x.id === active?.id ? 'on' : ''}`} onClick=${() => openSession(x)}>
+          <div class="ag-sb-item-row">
+            <span class="ag-sb-item-title">${x.title}</span>
+            <span class=${`ag-sb-badge ${x.source === 'pc' ? 'pc' : ''}`}>${x.source === 'pc' ? 'PC' : 'iPad'}</span>
           </div>
-          ${x.id === active?.id && html`<span class="accent">${Icon.check(18)}</span>`}
+          <div class="ag-sb-item-meta">${(x.messages?.length || x.remoteCount || 0)}件</div>
         </button>`)}
-        ${!filteredSessions.length && html`<div class="row"><span class="muted">${t('noPosts')}</span></div>`}
+        ${!filteredSessions.length && html`<div class="ag-sb-empty">${t('noPosts')}</div>`}
       </div>
 
-      ${s.agRemoteUrl && html`<div class="group">
-        <button class="row" onClick=${() => window.open(s.agRemoteUrl, '_blank', 'noopener,noreferrer')}>
-          <span class="row-label accent">${t('agOpenRemote')}</span>
-          <span class="accent">${Icon.external(16)}</span>
+      <div class="ag-sb-foot">
+        ${s.agRemoteUrl && html`<button type="button" class="ag-sb-foot-btn" onClick=${() => window.open(s.agRemoteUrl, '_blank', 'noopener,noreferrer')}>
+          ${Icon.external(16)}<span>${t('agOpenRemote')}</span>
+        </button>`}
+        <button type="button" class="ag-sb-foot-btn" onClick=${() => { setDrawerOpen(false); S.open({ name: 'agPresets' }); }}>
+          ${Icon.sparkle(16)}<span>${t('agPresetsNav')}</span>
         </button>
-      </div>`}
-    </${Sheet}>`}
+        <button type="button" class="ag-sb-foot-btn" onClick=${() => { setDrawerOpen(false); S.open({ name: 'settings' }); }}>
+          ${Icon.gear(16)}<span>${t('settings')}</span>
+        </button>
+      </div>
+    </aside>
 
-    ${showMode && html`<${Sheet} onClose=${() => setShowMode(false)} label="Model & Preset">
+    ${drawerOpen && html`<div class="ag-drawer-bg" onClick=${() => setDrawerOpen(false)}></div>`}
+
+    <!-- Main Chat Canvas -->
+    <div class="ag-main">
+      <div class="safe-top"></div>
+      <header class="ag-menubar">
+        <div class="ag-menubar-left">
+          <button type="button" class="glass-icon ag-drawer-btn glass" aria-label=${t('agSessions')} onClick=${() => setDrawerOpen(!drawerOpen)}>${Icon.sessions(19)}</button>
+        </div>
+
+        <div class="space-switch glass" role="tablist" aria-label="Space">
+          <button type="button" role="tab" aria-selected="false" class="space-tab" onClick=${() => S.close()}>${t('tabMemo')}</button>
+          <button type="button" role="tab" aria-selected="true" class="space-tab on">${t('tabChat')}</button>
+        </div>
+
+        <div class="glass-group">
+          <button type="button" class="ag-mode-pill" aria-label=${t('chatAiModel')} onClick=${() => setShowMode(true)}>${shortModel} · ${effortCap}</button>
+          <button type="button" class="glass-icon" aria-label=${t('agNewChat')} onClick=${createNew}>${Icon.plus(19)}</button>
+        </div>
+      </header>
+
+      <div class="ag-scroll" ref=${scrollRef}>
+        <div class="ag-thread">
+          ${(!active || !active.messages?.length) && html`<div class="empty">
+            <strong>${t('agTitle')}</strong>
+            <p>${t('agEmptyHint')}</p>
+          </div>`}
+
+          ${(active?.messages || []).map((msg, idx) => html`<div key=${idx} class=${`ag-msg ag-msg-${msg.role}`}>
+            ${msg.role === 'assistant' && msg.thought && html`<details class="ag-thought">
+              <summary>${t('agThoughtLabel')}</summary>
+              <div class="ag-thought-body">${msg.thought}</div>
+            </details>`}
+
+            ${msg.role === 'user' && editingIdx === idx ? html`<div class="ag-edit-card">
+              <textarea class="ag-edit-ta" value=${editText}
+                oncompositionstart=${() => { editComposingRef.current = true; }}
+                oncompositionend=${() => { editComposingRef.current = false; }}
+                onInput=${(e) => setEditText(e.target.value)} />
+              <div class="ag-edit-btns">
+                <button type="button" class="link-btn" onClick=${() => setEditingIdx(null)}>${t('cancel')}</button>
+                <button type="button" class="link-btn strong" onClick=${() => {
+                  if (editComposingRef.current || sending) return;
+                  const val = editText.trim();
+                  if (!val) return;
+                  setEditingIdx(null);
+                  sendMessage(val, { trimTo: idx });
+                }}>${t('agEditResend')}</button>
+              </div>
+            </div>` : html`
+              ${msg.role === 'user' && msg.attachments?.length > 0 && html`<div class="ag-sent-atts">
+                ${msg.attachments.map((a, ai) => a.mime?.startsWith('image/') && a.dataUrl
+                  ? html`<img key=${ai} class="ag-sent-img" src=${a.dataUrl} alt=${a.name} />`
+                  : html`<span key=${ai} class="ag-sent-pill">${a.name}</span>`)}
+              </div>`}
+              <div class="ag-bubble">
+                ${msg.role === 'user' ? msg.text : html`<${MarkdownView} text=${msg.text} />`}
+              </div>
+              <div class=${`ag-actions ${msg.role === 'user' ? 'right' : ''}`}>
+                ${msg.role === 'user' && html`
+                  <${CopyIconBtn} text=${msg.text || ''} label=${t('copy')} />
+                  <button type="button" class="ag-icon-act" aria-label=${t('edit')} title=${t('edit')}
+                    onClick=${() => { setEditingIdx(idx); setEditText(msg.text || ''); }}>${Icon.edit(16)}</button>
+                `}
+                ${msg.role === 'assistant' && html`
+                  <${CopyIconBtn} text=${msg.text || ''} label=${t('agCopyAll')} />
+                  <button type="button" class="ag-icon-act" aria-label=${t('agSaveMemo')} title=${t('agSaveMemo')}
+                    onClick=${() => S.saveFromAntigravity(msg.text || '')}>${Icon.book(16)}</button>
+                  ${idx === active.messages.length - 1 && !sending && html`<button type="button" class="ag-icon-act" aria-label=${t('agRegen')} title=${t('agRegen')}
+                    onClick=${() => {
+                      const lastU = [...active.messages].slice(0, idx).reverse().find((x) => x.role === 'user');
+                      if (lastU) sendMessage(lastU.text, { isRegen: true, trimTo: idx });
+                    }}>${Icon.repeat(16)}</button>`}
+                  ${(msg.model || msg.usage) && html`<span class="ag-meta">
+                    ${[msg.model, msg.usage ? `in ${msg.usage.input_tokens || 0} / out ${msg.usage.output_tokens || 0}` : ''].filter(Boolean).join(' · ')}
+                  </span>`}
+                `}
+              </div>
+            `}
+          </div>`)}
+        </div>
+      </div>
+
+      <!-- Unified Composer (100% identical Liquid Glass structure to The Memo) -->
+      <div class="composer">
+        <div class="composer-card glass">
+          ${tools && html`<div class="tools">
+            <button type="button" class="tool" onClick=${() => photoRef.current?.click()}><span>${Icon.photo(24)}</span>${t('photos')}</button>
+            <button type="button" class="tool" onClick=${() => cameraRef.current?.click()}><span>${Icon.camera(24)}</span>${t('camera')}</button>
+            <button type="button" class="tool" onClick=${() => fileRef.current?.click()}><span>${Icon.file(24)}</span>${t('agFiles')}</button>
+          </div>`}
+          ${attachments.length > 0 && html`<div class="pending">
+            ${attachments.map((a, i) => a.mime.startsWith('image/') && a.dataUrl
+              ? html`<div key=${i} class="thumb"><img class="thumb-img" src=${a.dataUrl} alt=${a.name} />
+                  <button type="button" class="thumb-x" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>${Icon.close(12)}</button></div>`
+              : html`<span key=${i} class="ag-file-pill">${a.name}
+                  <button type="button" class="ag-att-rm" aria-label=${t('remove')} onClick=${() => setAttachments((p) => p.filter((_, idx) => idx !== i))}>×</button></span>`)}
+          </div>`}
+          <div class="compose-row">
+            <button type="button" class=${`round ${tools ? 'on' : ''}`} aria-label=${tools ? t('closeTools') : t('addTools')} onClick=${() => setTools(!tools)}>${tools ? Icon.close() : Icon.plus()}</button>
+            <div class="field" onTouchEnd=${(e) => {
+              const ta = e.currentTarget.querySelector('textarea');
+              if (!ta || document.activeElement === ta) return;
+              e.preventDefault();
+              focusWithoutSlide(ta);
+            }}>
+              <${AutoText} value=${draft} onInput=${setDraft} placeholder=${t('agPlaceholder')} label=${t('agPlaceholder')} maxRows=${6} class="field-input" onSubmit=${() => sendMessage(draft)} />
+            </div>
+            <button type="button" class=${`round send ${canSend ? 'ready' : ''}`} aria-label=${t('send')} disabled=${!canSend} onClick=${() => sendMessage(draft)}>${Icon.send()}</button>
+          </div>
+        </div>
+      </div>
+
+      <input ref=${photoRef} type="file" accept="image/*" multiple hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+      <input ref=${cameraRef} type="file" accept="image/*" capture="environment" hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+      <input ref=${fileRef} type="file" multiple hidden onChange=${(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+    </div>
+
+    ${showMode && html`<${Sheet} onClose=${() => setShowMode(false)} label=${t('chatAiModel')}>
       <div class="sheet-head">
-        <span class="sheet-title">${t('agTitle')}</span>
+        <span class="sheet-title">${t('chatAiModel')}</span>
         <button type="button" class="link-btn strong" onClick=${() => setShowMode(false)}>${t('done')}</button>
       </div>
 
-      <div class="group-title">${t('agEffort')}</div>
+      <div class="group-title">${t('chatAiEffort')}</div>
       <div class="group">
         <div class="row">
           <div class="segmented" style="width:100%">
@@ -574,7 +591,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
         </div>
       </div>
 
-      <div class="group-title">${t('model')}</div>
+      <div class="group-title">${t('chatAiModel')}</div>
       <div class="group">
         ${DEFAULT_MODELS.map((m) => html`<button key=${m.id} class="row" onClick=${() => S.updateSettings({ agModel: m.id })}>
           <span class="row-label">${m.label}</span>
@@ -600,7 +617,7 @@ export function AntigravityScreen({ initialPrompt = '' }) {
   </div>`;
 }
 
-// ---- Full Preset / Rules / Skills Editor Screen (The Memo .screen.grouped style) ----
+// ---- Full Preset / Rules / Skills Editor Screen ----
 
 export function AgPresetsScreen() {
   const s = S.state.settings;
@@ -616,7 +633,7 @@ export function AgPresetsScreen() {
   const syncFromPc = async () => {
     setBusy(true);
     try {
-      const data = await agGetConfig(S.agConfig());
+      const data = await agGetConfig(S.agConfig(false));
       if (Array.isArray(data.rules) && data.rules.length) updateRules(data.rules);
       if (Array.isArray(data.skills) && data.skills.length) updateSkills(data.skills);
       S.say('PC の .agents 設定を同期しました。');
@@ -676,7 +693,7 @@ export function AgPresetsScreen() {
             onInput=${(e) => updateRules(rules.map((x, i) => (i === idx ? { ...x, content: e.target.value } : x)))} />
         </div>
         ${(s.agUrl || '').trim() && html`<button class="row" onClick=${async () => {
-          try { await agSaveRule(S.agConfig(), r); S.say('PC 側のルールに反映しました。'); }
+          try { await agSaveRule(S.agConfig(false), r); S.say('PC 側のルールに反映しました。'); }
           catch (e) { S.say(e instanceof AiError ? e.message : t('offline')); }
         }}><span class="row-label accent">${t('agPushRule')}</span></button>`}
       </div>`)}
