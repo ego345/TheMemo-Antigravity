@@ -22,7 +22,10 @@ function cleanBase(url) {
 }
 
 function makeHeaders(key) {
-  const h = { 'Content-Type': 'application/json' };
+  const h = {
+    'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
+  };
   if (key) h['X-Auth-Key'] = String(key).trim();
   return h;
 }
